@@ -7,16 +7,19 @@ import net.minecraft.client.render.RenderTickCounter;
 
 public class CursedEnergyHudOverlay {
 
-    private static final int BAR_WIDTH = 82;
-    private static final int BAR_HEIGHT = 8;
-    private static final int BAR_OFFSET_X = 4;
-    private static final int BAR_OFFSET_Y = 4;
+    // Compact bar dimensions
+    private static final int BAR_WIDTH = 62;
+    private static final int BAR_HEIGHT = 5;
+    private static final int MARGIN = 6;
 
-    private static final int BACKGROUND_COLOR = 0xAA000000;
-    private static final int BORDER_COLOR = 0xFF3A0066;
-    private static final int BAR_COLOR = 0xFF7B2FBE;
-    private static final int BAR_FULL_COLOR = 0xFF9B4FDE;
-    private static final int TEXT_COLOR = 0xFFE0C0FF;
+    // Minecraft-style 3D bevel colors (purple theme for cursed energy)
+    private static final int BORDER_OUTER = 0xFF000000;
+    private static final int BORDER_TOP_LEFT = 0xFF55004D;
+    private static final int BORDER_BOT_RIGHT = 0xFF1A0018;
+    private static final int BAR_BG = 0xFF2D0029;
+    private static final int BAR_FILL = 0xFF9B30FF;
+    private static final int BAR_FILL_HIGHLIGHT = 0xFFB76BFF;
+    private static final int TEXT_COLOR = 0xFFD4A0FF;
 
     public static void render(DrawContext drawContext, RenderTickCounter tickCounter) {
         MinecraftClient client = MinecraftClient.getInstance();
@@ -32,38 +35,46 @@ public class CursedEnergyHudOverlay {
         }
 
         TextRenderer textRenderer = client.textRenderer;
+        int screenWidth = client.getWindow().getScaledWidth();
+        int screenHeight = client.getWindow().getScaledHeight();
 
-        String label = "Cursed Energy";
-        String valueText = current + " / " + max;
+        String valueText = current + "/" + max;
+        int textWidth = textRenderer.getWidth(valueText);
 
-        int x = BAR_OFFSET_X;
-        int y = BAR_OFFSET_Y;
+        // Bar area width including 2px border on each side
+        int barAreaWidth = BAR_WIDTH + 4;
+        int widgetWidth = Math.max(barAreaWidth, textWidth);
 
-        int labelWidth = textRenderer.getWidth(label);
-        int valueWidth = textRenderer.getWidth(valueText);
-        int totalWidth = Math.max(BAR_WIDTH, Math.max(labelWidth, valueWidth)) + 8;
+        // Position in bottom-right, above the hotbar
+        int baseX = screenWidth - widgetWidth - MARGIN;
+        int baseY = screenHeight - 32;
 
-        // Background panel
-        drawContext.fill(x, y, x + totalWidth, y + 30, BACKGROUND_COLOR);
+        // Draw value text centered above the bar with Minecraft-style drop shadow
+        int textX = baseX + (widgetWidth - textWidth) / 2;
+        drawContext.drawText(textRenderer, valueText, textX, baseY, TEXT_COLOR, true);
 
-        // Label text
-        drawContext.drawText(textRenderer, label, x + 4, y + 2, TEXT_COLOR, true);
+        // Bar positioned below the text
+        int barX = baseX + (widgetWidth - barAreaWidth) / 2;
+        int barY = baseY + 12;
 
-        // Bar background
-        int barX = x + 4;
-        int barY = y + 12;
-        drawContext.fill(barX - 1, barY - 1, barX + BAR_WIDTH + 1, barY + BAR_HEIGHT + 1, BORDER_COLOR);
-        drawContext.fill(barX, barY, barX + BAR_WIDTH, barY + BAR_HEIGHT, 0xFF1A0033);
+        // Minecraft-style 3D beveled border
+        // Outer black border
+        drawContext.fill(barX, barY, barX + barAreaWidth, barY + BAR_HEIGHT + 4, BORDER_OUTER);
+        // Top-left highlight edge
+        drawContext.fill(barX + 1, barY + 1, barX + barAreaWidth - 1, barY + BAR_HEIGHT + 3, BORDER_TOP_LEFT);
+        // Bottom-right shadow edge (overwrites part of highlight to create bevel)
+        drawContext.fill(barX + 2, barY + 2, barX + barAreaWidth - 1, barY + BAR_HEIGHT + 3, BORDER_BOT_RIGHT);
+        // Inner bar background
+        drawContext.fill(barX + 2, barY + 2, barX + barAreaWidth - 2, barY + BAR_HEIGHT + 2, BAR_BG);
 
         // Filled portion of the bar
-        float ratio = (float) current / max;
+        float ratio = Math.min((float) current / max, 1.0f);
         int filledWidth = (int) (BAR_WIDTH * ratio);
-        int barColor = ratio >= 1.0f ? BAR_FULL_COLOR : BAR_COLOR;
         if (filledWidth > 0) {
-            drawContext.fill(barX, barY, barX + filledWidth, barY + BAR_HEIGHT, barColor);
+            // Main fill
+            drawContext.fill(barX + 2, barY + 2, barX + 2 + filledWidth, barY + BAR_HEIGHT + 2, BAR_FILL);
+            // 1px highlight on top of fill for depth
+            drawContext.fill(barX + 2, barY + 2, barX + 2 + filledWidth, barY + 3, BAR_FILL_HIGHLIGHT);
         }
-
-        // Value text
-        drawContext.drawText(textRenderer, valueText, x + 4, y + 22, TEXT_COLOR, true);
     }
 }
